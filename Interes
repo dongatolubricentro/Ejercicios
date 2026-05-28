@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Auditoría de Emergencia - Nodo Guayaquil</title>
+    <style>
+        /* CSS Variables for dynamic theme switching */
+        :root {
+            --bg-color: #080808;
+            --theme-color: #FF003C; /* Starts as Alert Red */
+            --text-color: #FF003C;
+            --border-color: #FF003C;
+            --dim-color: rgba(255, 0, 60, 0.2);
+            
+            --success-green: #00FF41;
+            --alert-red: #FF003C;
+            
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        /* Class applied when Enigma 5 is solved to restore system colors */
+        body.system-restored {
+            --theme-color: #00FF41; /* Switches to Market Green */
+            --text-color: #00FF41;
+            --border-color: #00FF41;
+            --dim-color: rgba(0, 255, 65, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            transition: all 1.5s ease-in-out;
+            line-height: 1.6;
+        }
+
+        ::selection {
+            background: var(--theme-color);
+            color: var(--bg-color);
+        }
+
+        /* UI Containers */
+        #welcome-screen, #modals-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(8, 8, 8, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .terminal-box {
+            border: 2px solid var(--border-color);
+            padding: 30px;
+            max-width: 800px;
+            background: rgba(0, 0, 0, 0.8);
+            box-shadow: 0 0 20px var(--dim-color);
+            transition: all 1.5s ease-in-out;
+        }
+
+        h1, h2, h3 {
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+        }
+
+        p {
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
+
+        /* Header / HUD */
+        #hud {
+            display: none; /* Hidden until start */
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            border-bottom: 2px solid var(--border-color);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 50;
+            box-shadow: 0 5px 15px var(--dim-color);
+            transition: all 1.5s ease-in-out;
+        }
+
+        .blinking {
+            animation: blink 1s step-end infinite;
+        }
+
+        #timer {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        /* Game Area */
+        #game-container {
+            display: none;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 20px;
+            padding-bottom: 100px;
+        }
+
+        .puzzle-section {
+            border: 1px solid var(--border-color);
+            margin-bottom: 40px;
+            padding: 25px;
+            background: linear-gradient(180deg, var(--dim-color) 0%, transparent 100%);
+            display: none; /* Hidden by default */
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease, border-color 1.5s ease;
+        }
+
+        .puzzle-section.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .puzzle-header {
+            display: flex;
+            align-items: center;
+            border-bottom: 1px dashed var(--border-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        /* Input Controls */
+        .input-group {
+            display: flex;
+            align-items: center;
+            margin-top: 20px;
+        }
+
+        .prompt {
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        input[type="text"], input[type="number"] {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--border-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            font-size: 1.2rem;
+            padding: 5px;
+            width: 150px;
+            outline: none;
+            transition: border-color 1.5s ease, color 1.5s ease;
+        }
+
+        input[type="text"]:focus {
+            box-shadow: 0 10px 10px -10px var(--theme-color);
+        }
+
+        input:disabled {
+            color: gray;
+            border-bottom-color: gray;
+        }
+
+        button {
+            background-color: transparent;
+            color: var(--theme-color);
+            border: 2px solid var(--border-color);
+            padding: 10px 20px;
+            font-family: var(--font-main);
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-left: 20px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background-color: var(--theme-color);
+            color: var(--bg-color);
+        }
+
+        button:disabled {
+            border-color: gray;
+            color: gray;
+            cursor: not-allowed;
+        }
+
+        button:disabled:hover {
+            background-color: transparent;
+        }
+
+        .success-msg {
+            color: var(--success-green);
+            margin-top: 10px;
+            display: none;
+            font-weight: bold;
+        }
+
+        /* Animations */
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        /* Stock Chart Animation for Victory Screen */
+        .chart-container {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            height: 100px;
+            margin: 20px 0;
+            gap: 10px;
+        }
+
+        .bar {
+            width: 20px;
+            background-color: var(--success-green);
+            height: 0;
+        }
+
+        .bar:nth-child(1) { animation: rise 2s forwards 0.2s; }
+        .bar:nth-child(2) { animation: rise 2s forwards 0.4s; }
+        .bar:nth-child(3) { animation: rise 2s forwards 0.6s; }
+        .bar:nth-child(4) { animation: rise 2s forwards 0.8s; }
+        .bar:nth-child(5) { animation: rise 2s forwards 1.0s; }
+        .bar:nth-child(6) { animation: rise 2s forwards 1.2s; }
+        .bar:nth-child(7) { animation: rise 2s forwards 1.4s; }
+
+        @keyframes rise {
+            to { height: var(--target-h); }
+        }
+
+        /* Utilities */
+        .hidden { display: none !important; }
+        
+        /* --- OPTIMIZACIÓN PARA MÓVILES (ANDROID) --- */
+        @media (max-width: 600px) {
+            #welcome-screen, #modals-container { padding: 10px; }
+            .terminal-box { padding: 15px; margin-top: 10px; width: 100%; border-width: 1px; }
+            h1 { font-size: 1.5rem; }
+            h2, h3 { font-size: 1.1rem; letter-spacing: 1px; }
+            p { font-size: 1rem; }
+            
+            #hud { flex-direction: column; gap: 8px; padding: 10px; font-size: 0.85rem; }
+            #timer { font-size: 1.3rem; }
+            
+            #game-container { padding: 0 10px; margin: 20px auto; }
+            .puzzle-section { padding: 15px; margin-bottom: 25px; }
+            
+            .input-group { flex-direction: column; align-items: stretch; gap: 15px; margin-top: 15px; }
+            .prompt { display: none; /* Ocultamos el prompt de terminal para ahorrar espacio en celular */ }
+            
+            input[type="text"], input[type="number"] { 
+                width: 100%; 
+                font-size: 1.5rem; 
+                text-align: center; 
+                padding: 10px;
+            }
+            
+            button { 
+                margin-left: 0; 
+                padding: 15px; 
+                font-size: 1.1rem; 
+                width: 100%; 
+            }
+            
+            /* Ajuste del gráfico de victoria para pantallas pequeñas */
+            .chart-container { height: 80px; gap: 5px; }
+            .bar { width: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Welcome Screen -->
+    <div id="welcome-screen">
+        <div class="terminal-box">
+            <h1 style="color: var(--alert-red);"><span class="blinking">⚠</span> BLOQUEO DEL SISTEMA <span class="blinking">⚠</span></h1>
+            <h2>Institución Financiera - Nodo Guayaquil</h2>
+            <p>¡Atención, analista financiero! El sistema principal del Fondo de Reserva Estudiantil ha sido bloqueado por un ransomware algorítmico.</p>
+            <p>Los fondos de la Facultad de Economía están congelados.</p>
+            <p>Tienes exactamente <strong>45 minutos</strong> para resolver los enigmas financieros, demostrar tu dominio sobre el valor del dinero en el tiempo y recuperar la clave de acceso antes de que los fondos sean liquidados permanentemente en el mercado de derivados.</p>
+            <button id="btn-start" onclick="startGame()">¡Iniciar Auditoría!</button>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+        <div>
+            <span>ESTADO: </span><span id="system-status" class="blinking">Cifrado (Ransomware Activo)</span>
+        </div>
+        <div>
+            <span>TIEMPO RESTANTE: </span><span id="timer">45:00</span>
+        </div>
+    </div>
+
+    <!-- Main Game Area -->
+    <div id="game-container">
+
+        <!-- Enigma 1 -->
+        <section id="enigma-1" class="puzzle-section active">
+            <div class="puzzle-header">
+                <h3>Módulo 01: Interés Simple - Crecimiento Lineal</h3>
+            </div>
+            <p>El interés simple crece de forma lineal, calculándose solo sobre el capital inicial.</p>
+            <p>Si el fondo invierte <strong>$1000</strong> al <strong>5%</strong> de interés simple anual, ¿cuántos dólares exactos de <em>interés</em> habrá ganado al finalizar el primer año?</p>
+            <div class="input-group" id="group-1">
+                <span class="prompt">ROOT\CALC></span>
+                <input type="number" id="input-1" placeholder="Ej. 100" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+                <button id="btn-1" onclick="validateAnswer(1)">Validar Cálculo</button>
+            </div>
+            <div class="success-msg" id="msg-1">Acceso concedido. Módulo 01 desencriptado.</div>
+        </section>
+
+        <!-- Enigma 2 -->
+        <section id="enigma-2" class="puzzle-section">
+            <div class="puzzle-header">
+                <h3>Módulo 02: Interés Compuesto - El Efecto Bola de Nieve</h3>
+            </div>
+            <p>A diferencia del simple, el interés compuesto genera 'intereses sobre intereses'.</p>
+            <p>Si inviertes un capital semilla de <strong>$100</strong> a una tasa del <strong>20%</strong> de interés compuesto anual, ¿cuál será el <em>monto total</em> (capital + intereses) al finalizar el año 2?</p>
+            <div class="input-group" id="group-2">
+                <span class="prompt">ROOT\CALC></span>
+                <input type="number" id="input-2" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+                <button id="btn-2" onclick="validateAnswer(2)">Validar Cálculo</button>
+            </div>
+            <div class="success-msg" id="msg-2">Cálculo correcto. Efecto compuesto validado.</div>
+        </section>
+
+        <!-- Enigma 3 -->
+        <section id="enigma-3" class="puzzle-section">
+            <div class="puzzle-header">
+                <h3>Módulo 03: La Diferencia - El Secreto de Wall Street</h3>
+            </div>
+            <p>Compara el rendimiento de una inversión de <strong>$1000</strong> al <strong>10%</strong> anual a <strong>2 años</strong>.</p>
+            <p>¿Cuál es la <em>diferencia exacta en dólares</em> entre lo que ganarías con interés compuesto versus interés simple?</p>
+            <div class="input-group" id="group-3">
+                <span class="prompt">ROOT\CALC></span>
+                <input type="number" id="input-3" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+                <button id="btn-3" onclick="validateAnswer(3)">Validar Cálculo</button>
+            </div>
+            <div class="success-msg" id="msg-3">Diferencial calculado. Módulo 03 superado.</div>
+        </section>
+
+        <!-- Enigma 4 -->
+        <section id="enigma-4" class="puzzle-section">
+            <div class="puzzle-header">
+                <h3>Módulo 04: Regla del 72 - Estimación Rápida</h3>
+            </div>
+            <p>Como futuro economista en Ecuador, usas la 'Regla del 72' para estimar tiempos de duplicación mentalmente.</p>
+            <p>A una tasa de interés compuesto del <strong>8% anual</strong>, ¿en cuántos <em>años</em> se duplicará tu capital de inversión?</p>
+            <div class="input-group" id="group-4">
+                <span class="prompt">ROOT\CALC></span>
+                <input type="number" id="input-4" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+                <button id="btn-4" onclick="validateAnswer(4)">Validar Cálculo</button>
+            </div>
+            <div class="success-msg" id="msg-4">Estimación heurística aceptada.</div>
+        </section>
+
+        <!-- Enigma 5 -->
+        <section id="enigma-5" class="puzzle-section">
+            <div class="puzzle-header">
+                <h3>Módulo 05: Crecimiento Exponencial</h3>
+            </div>
+            <p>El poder de la capitalización es puramente exponencial.</p>
+            <p>A una tasa de interés compuesto extrema del <strong>100% anual</strong>, ¿en cuántos <em>años</em> un capital de $1 se transformará exactamente en $8?</p>
+            <div class="input-group" id="group-5">
+                <span class="prompt">ROOT\CALC></span>
+                <input type="number" id="input-5" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+                <button id="btn-5" onclick="validateAnswer(5)">Validar Cálculo</button>
+            </div>
+            <div class="success-msg" id="msg-5">Curva exponencial estabilizada. Restaurando nodo central...</div>
+        </section>
+
+        <!-- Enigma 6 -->
+        <section id="enigma-6" class="puzzle-section">
+            <div class="puzzle-header">
+                <h3>Módulo 06: Secuencia de Desbloqueo Final</h3>
+            </div>
+            <p>¡El sistema está estabilizándose! La red ha vuelto a la normalidad.</p>
+            <p>Introduce el código de anulación final <strong>uniendo las respuestas</strong> de tus 5 cálculos anteriores (sin espacios) para abrir la bóveda financiera.</p>
+            <div class="input-group" id="group-6">
+                <span class="prompt">ROOT\VAULT></span>
+                <input type="text" id="input-6" placeholder="Ingrese Código" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+                <button id="btn-6" onclick="validateAnswer(6)">Desbloquear Bóveda</button>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Modals Container (Game Over & Victory) -->
+    <div id="modals-container" class="hidden">
+        
+        <!-- Game Over Modal -->
+        <div id="game-over-modal" class="terminal-box hidden">
+            <h1 style="color: var(--alert-red);">SISTEMA COMPROMETIDO</h1>
+            <h2>GAME OVER - Fondos Liquidados</h2>
+            <p>El tiempo se ha agotado. El ransomware ha ejecutado el protocolo de vaciado. Los fondos de la Facultad de Economía han sido transferidos a billeteras no rastreables.</p>
+            <button onclick="location.reload()">Reiniciar Simulación</button>
+        </div>
+
+        <!-- Victory Modal -->
+        <div id="victory-modal" class="terminal-box hidden" style="border-color: var(--success-green); box-shadow: 0 0 30px rgba(0,255,65,0.4);">
+            <h1 style="color: var(--success-green);">¡BÓVEDA ABIERTA!</h1>
+            <h2>¡Felicidades, Economista!</h2>
+            
+            <div class="chart-container">
+                <div class="bar" style="--target-h: 20px;"></div>
+                <div class="bar" style="--target-h: 35px;"></div>
+                <div class="bar" style="--target-h: 30px;"></div>
+                <div class="bar" style="--target-h: 55px;"></div>
+                <div class="bar" style="--target-h: 40px;"></div>
+                <div class="bar" style="--target-h: 70px;"></div>
+                <div class="bar" style="--target-h: 90px;"></div>
+            </div>
+
+            <p style="color: var(--success-green);">Has dominado el valor del dinero en el tiempo y neutralizado la amenaza algorítmica. Los fondos del Fondo de Reserva Estudiantil están seguros.</p>
+            <button onclick="downloadDummyCertificate()">Descargar Reporte de Auditoría</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- GAME STATE & CONFIGURATION ---
+        const GAME_DURATION_MINUTES = 45;
+        let timeRemaining = GAME_DURATION_MINUTES * 60;
+        let timerInterval;
+
+        // Correct answers mapped to puzzle IDs
+        const answers = {
+            1: "50",
+            2: "144",
+            3: "10",
+            4: "9",
+            5: "3",
+            6: "501441093"
+        };
+
+        // --- TIMER FUNCTIONS ---
+        function startGame() {
+            // Hide welcome screen, show HUD and game container
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('hud').style.display = 'flex';
+            document.getElementById('game-container').style.display = 'block';
+            
+            // Start the countdown loop
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // Focus on first input
+            setTimeout(() => document.getElementById('input-1').focus(), 500);
+        }
+
+        function updateTimer() {
+            timeRemaining--;
+            
+            let minutes = Math.floor(timeRemaining / 60);
+            let seconds = timeRemaining % 60;
+            
+            // Format numbers to always have 2 digits (e.g., 09 instead of 9)
+            minutes = minutes < 10 ? '0' + minutes : minutes;
+            seconds = seconds < 10 ? '0' + seconds : seconds;
+            
+            document.getElementById('timer').innerText = `${minutes}:${seconds}`;
+
+            if (timeRemaining <= 0) {
+                clearInterval(timerInterval);
+                triggerGameOver();
+            }
+        }
+
+        // --- VALIDATION & GAME LOGIC ---
+        function validateAnswer(puzzleId) {
+            const inputField = document.getElementById(`input-${puzzleId}`);
+            const inputGroup = document.getElementById(`group-${puzzleId}`);
+            const btn = document.getElementById(`btn-${puzzleId}`);
+            
+            // Get user value, remove extra spaces
+            const userValue = inputField.value.trim();
+            const correctValue = answers[puzzleId];
+
+            if (userValue === correctValue) {
+                // SUCCESS SCENARIO
+                
+                // Disable current inputs
+                inputField.disabled = true;
+                btn.disabled = true;
+                btn.innerText = "VERIFICADO";
+                
+                // Show success message for modules 1-5
+                if(puzzleId < 6) {
+                    document.getElementById(`msg-${puzzleId}`).style.display = 'block';
+                }
+
+                // If puzzle 5 is solved, trigger the visual theme change
+                if (puzzleId === 5) {
+                    document.body.classList.add('system-restored');
+                    document.getElementById('system-status').innerText = "Sistema Recuperado. Esperando Clave Final.";
+                    document.getElementById('system-status').style.color = "var(--success-green)";
+                    document.getElementById('system-status').classList.remove('blinking');
+                }
+
+                // If it's the final puzzle, trigger victory
+                if (puzzleId === 6) {
+                    clearInterval(timerInterval);
+                    triggerVictory();
+                    return;
+                }
+
+                // Reveal next puzzle and scroll to it
+                const nextPuzzleId = puzzleId + 1;
+                const nextSection = document.getElementById(`enigma-${nextPuzzleId}`);
+                
+                if (nextSection) {
+                    nextSection.classList.add('active');
+                    // Smooth scroll to the next section after a slight delay for better UX
+                    setTimeout(() => {
+                        nextSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        document.getElementById(`input-${nextPuzzleId}`).focus();
+                    }, 400);
+                }
+
+            } else {
+                // FAILURE SCENARIO
+                
+                // Add shake animation
+                inputGroup.classList.add('shake');
+                
+                // Clear input
+                inputField.value = '';
+                
+                // Remove shake class after animation completes (0.5s) to allow repeating
+                setTimeout(() => {
+                    inputGroup.classList.remove('shake');
+                }, 500);
+            }
+        }
+
+        // Add "Enter" key listener for all inputs to trigger validation automatically
+        for (let i = 1; i <= 6; i++) {
+            let input = document.getElementById(`input-${i}`);
+            input.addEventListener("keypress", function(event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    validateAnswer(i);
+                }
+            });
+        }
+
+        // --- ENDGAME MODALS ---
+        function triggerGameOver() {
+            document.getElementById('modals-container').classList.remove('hidden');
+            document.getElementById('game-over-modal').classList.remove('hidden');
+        }
+
+        function triggerVictory() {
+            document.getElementById('modals-container').classList.remove('hidden');
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        function downloadDummyCertificate() {
+            // Function representing the download action
+            const btn = document.querySelector('#victory-modal button');
+            btn.innerText = "Descargando...";
+            setTimeout(() => {
+                btn.innerText = "Reporte.pdf Descargado";
+                btn.disabled = true;
+            }, 1500);
+        }
+    </script>
+</body>
+</html>
